@@ -1,0 +1,572 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base target="_self">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#000000">
+  <link rel="manifest" href="./manifest.json">
+
+  <title>Repeat Timer</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      background: #000;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .app {
+      max-width: 600px;
+      margin: auto;
+      min-height: 100vh;
+      padding: 65px 28px 40px;
+    }
+
+    h1 {
+      font-size: 40px;
+      margin: 30px 0 105px;
+      font-weight: 700;
+    }
+
+    .picker {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      height: 180px;
+      position: relative;
+      margin-bottom: 65px;
+    }
+
+    .picker::before {
+      content: "";
+      position: absolute;
+      top: 67.5px;
+      left: 4%;
+      right: 4%;
+      height: 45px;
+      border-radius: 30px;
+      background: #242426;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .wheel {
+      width: 31%;
+      height: 180px;
+      overflow-y: auto;
+      text-align: center;
+      scroll-snap-type: y mandatory;
+      scrollbar-width: none;
+      position: relative;
+      z-index: 1;
+      overscroll-behavior: contain;
+    }
+
+    .wheel::-webkit-scrollbar {
+      display: none;
+    }
+
+    .wheel-item {
+      height: 45px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      scroll-snap-align: center;
+      font-size: 24px;
+      color: #555;
+      white-space: nowrap;
+      gap: 5px;
+    }
+
+    .wheel-item.selected {
+      color: white;
+    }
+
+    .wheel-item small {
+      font-size: 18px;
+    }
+
+    .spacer-item {
+      height: 90px;
+      pointer-events: none;
+    }
+
+    .buttons {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 0 5px 28px;
+    }
+
+    .round {
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      border: none;
+      font-size: 42px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .cancel {
+      background: #222224;
+      color: #888;
+    }
+
+    .start {
+      background: #003b1b;
+      color: #30d158;
+    }
+
+    .settings {
+      background: #202022;
+      border-radius: 27px;
+      padding: 0 25px;
+      margin-top: 25px;
+    }
+
+    .setting-row {
+      min-height: 68px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 20px;
+      border-bottom: 1px solid #3a3a3c;
+      gap: 12px;
+    }
+
+    .setting-row:last-child {
+      border-bottom: none;
+    }
+
+    .setting-value {
+      color: #aaa;
+      background: transparent;
+      border: none;
+      font-size: 17px;
+      text-align: right;
+      max-width: 65%;
+      outline: none;
+    }
+
+    input.setting-value {
+      width: 60%;
+    }
+
+    select.setting-value {
+      color: #aaa;
+    }
+
+    select.setting-value option {
+      background: #202022;
+      color: white;
+    }
+
+    .countdown {
+      text-align: center;
+      font-size: clamp(55px, 15vw, 75px);
+      font-weight: 300;
+      margin: -30px 0 25px;
+      display: none;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .status {
+      color: #888;
+      text-align: center;
+      font-size: 14px;
+      margin-top: -15px;
+      margin-bottom: 15px;
+      min-height: 18px;
+    }
+
+    .completed {
+      color: #30d158;
+      text-align: center;
+      margin-bottom: 15px;
+      font-size: 14px;
+    }
+
+    @media(max-height: 750px) {
+      .app {
+        padding-top: 30px;
+      }
+
+      h1 {
+        margin-bottom: 55px;
+      }
+
+      .picker {
+        margin-bottom: 35px;
+      }
+
+      .round {
+        width: 75px;
+        height: 75px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="app">
+
+  <h1>Timers</h1>
+
+  <div class="picker" id="picker">
+    <div class="wheel" id="hours"></div>
+    <div class="wheel" id="minutes"></div>
+    <div class="wheel" id="seconds"></div>
+  </div>
+
+  <div class="countdown" id="countdown">01:00</div>
+
+  <div class="status" id="status"></div>
+  <div class="completed" id="completed"></div>
+
+  <div class="buttons">
+    <button class="round cancel" id="stop">×</button>
+    <button class="round start" id="start">▶</button>
+  </div>
+
+  <div class="settings">
+
+    <div class="setting-row">
+      <span>Label</span>
+      <input class="setting-value" id="label"
+        value="Timer" maxlength="35">
+    </div>
+
+    <div class="setting-row">
+      <span>Sound</span>
+      <select class="setting-value" id="sound">
+        <option value="buzzer">Loud Buzzer</option>
+        <option value="digital">Digital Beep</option>
+        <option value="siren">Emergency Siren</option>
+        <option value="bell">Classic Bell</option>
+        <option value="pulse">Rapid Pulse</option>
+        <option value="chime">Soft Chime</option>
+        <option value="radar">Radar Alert</option>
+        <option value="double">Double Alert</option>
+      </select>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+
+  let duration = 60;
+  let remaining = 60;
+  let endTime = 0;
+  let completed = 0;
+  let running = false;
+  let paused = false;
+  let intervalId = null;
+  let audioContext = null;
+
+  let selected = {
+    hours: 0,
+    minutes: 1,
+    seconds: 0
+  };
+
+  function makeWheel(id, max, unit, initial) {
+    const wheel = $(id);
+    wheel.innerHTML = '<div class="spacer-item"></div>';
+
+    for (let i = 0; i <= max; i++) {
+      const item = document.createElement("div");
+      item.className = "wheel-item";
+      item.dataset.value = i;
+      item.innerHTML = i + " <small>" + unit + "</small>";
+      wheel.appendChild(item);
+    }
+
+    wheel.innerHTML += '<div class="spacer-item"></div>';
+
+    wheel.addEventListener("scroll", () => updateWheel(id));
+
+    wheel.scrollTop = 22.5 + initial * 45;
+    updateWheel(id);
+  }
+
+  function updateWheel(id) {
+    const wheel = $(id);
+    const index = Math.round((wheel.scrollTop - 22.5) / 45);
+    const max = id === "hours" ? 99 : 59;
+    const value = Math.max(0, Math.min(max, index));
+
+    selected[id] = value;
+
+    [...wheel.querySelectorAll(".wheel-item")].forEach(item => {
+      item.classList.toggle(
+        "selected",
+        Number(item.dataset.value) === value
+      );
+    });
+  }
+
+  makeWheel("hours", 99, "hours", 0);
+  makeWheel("minutes", 59, "min", 1);
+  makeWheel("seconds", 59, "sec", 0);
+
+  function selectedDuration() {
+    return selected.hours * 3600 +
+           selected.minutes * 60 +
+           selected.seconds;
+  }
+
+  function formatTime(total) {
+    total = Math.max(0, Math.ceil(total));
+
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+
+    if (h > 0) {
+      return String(h).padStart(2, "0") + ":" +
+             String(m).padStart(2, "0") + ":" +
+             String(s).padStart(2, "0");
+    }
+
+    return String(m).padStart(2, "0") + ":" +
+           String(s).padStart(2, "0");
+  }
+
+  function display() {
+    $("countdown").textContent = formatTime(remaining);
+
+    $("completed").textContent =
+      completed > 0
+        ? "Completed intervals: " + completed
+        : "";
+  }
+
+  function unlockAudio() {
+    try {
+      audioContext = audioContext ||
+        new (window.AudioContext || window.webkitAudioContext)();
+
+      if (audioContext.state === "suspended") {
+        audioContext.resume();
+      }
+    } catch (e) {
+      console.log("Audio unavailable", e);
+    }
+  }
+
+  function playTone(frequency, start, length, type, volume, endFrequency) {
+    if (!audioContext || audioContext.state !== "running") return;
+
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(frequency, start);
+
+    if (endFrequency) {
+      oscillator.frequency.exponentialRampToValueAtTime(
+        endFrequency, start + length
+      );
+    }
+
+    gain.gain.setValueAtTime(0.001, start);
+    gain.gain.linearRampToValueAtTime(volume, start + 0.025);
+    gain.gain.setValueAtTime(volume, start + length - 0.05);
+    gain.gain.linearRampToValueAtTime(0.001, start + length);
+
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+
+    oscillator.start(start);
+    oscillator.stop(start + length);
+  }
+
+  function alarm() {
+    unlockAudio();
+
+    if (audioContext && audioContext.state === "running") {
+      const now = audioContext.currentTime;
+      const sound = $("sound").value;
+
+      if (sound === "buzzer") {
+        playTone(650, now, 1.4, "sawtooth", 0.75);
+        playTone(950, now, 1.4, "square", 0.45);
+      } else if (sound === "digital") {
+        [900, 1200, 900].forEach((f, i) =>
+          playTone(f, now + i * 0.3, 0.2, "square", 0.65)
+        );
+      } else if (sound === "siren") {
+        playTone(550, now, 0.8, "sawtooth", 0.65, 1200);
+        playTone(1200, now + 0.8, 0.8, "sawtooth", 0.65, 550);
+      } else if (sound === "bell") {
+        playTone(880, now, 1.2, "sine", 0.8);
+        playTone(1320, now, 1.0, "sine", 0.4);
+      } else if (sound === "pulse") {
+        for (let i = 0; i < 6; i++) {
+          playTone(1000, now + i * 0.19, 0.12, "square", 0.65);
+        }
+      } else if (sound === "chime") {
+        [660, 880, 1100].forEach((f, i) =>
+          playTone(f, now + i * 0.3, 0.6, "sine", 0.5)
+        );
+      } else if (sound === "radar") {
+        [700, 1000, 1300, 1000].forEach((f, i) =>
+          playTone(f, now + i * 0.23, 0.17, "sine", 0.7)
+        );
+      } else if (sound === "double") {
+        [0, 0.5, 1].forEach(delay =>
+          playTone(1200, now + delay, 0.35, "square", 0.7)
+        );
+      }
+    }
+
+    if (navigator.vibrate) {
+      navigator.vibrate([250, 100, 250, 100, 250]);
+    }
+  }
+
+  function tick() {
+    if (!running || paused) return;
+
+    const now = Date.now();
+
+    remaining = Math.max(0, (endTime - now) / 1000);
+
+    if (remaining <= 0) {
+      completed++;
+      alarm();
+
+      $("status").textContent =
+        "🔔 " + ($("label").value || "Timer") +
+        " completed! Repeating...";
+
+      endTime += duration * 1000;
+
+      while (endTime <= now) {
+        completed++;
+        endTime += duration * 1000;
+      }
+
+      remaining = Math.max(0, (endTime - now) / 1000);
+    }
+
+    display();
+  }
+
+  function start() {
+    if (paused) {
+      endTime = Date.now() + remaining * 1000;
+      paused = false;
+      running = true;
+
+      $("status").textContent = "Timer running • Repeat ON";
+      $("start").textContent = "Ⅱ";
+
+      clearInterval(intervalId);
+      intervalId = setInterval(tick, 200);
+      return;
+    }
+
+    if (running) return;
+
+    duration = selectedDuration();
+
+    if (duration < 1) {
+      $("status").textContent = "Please select a timer duration.";
+      return;
+    }
+
+    unlockAudio();
+
+    remaining = duration;
+    endTime = Date.now() + duration * 1000;
+    completed = 0;
+    running = true;
+    paused = false;
+
+    $("picker").style.display = "none";
+    $("countdown").style.display = "block";
+    $("status").textContent = "Timer running • Repeat ON";
+    $("start").textContent = "Ⅱ";
+
+    display();
+
+    clearInterval(intervalId);
+    intervalId = setInterval(tick, 200);
+  }
+
+  function pause() {
+    if (!running || paused) return;
+
+    remaining = Math.max(0, (endTime - Date.now()) / 1000);
+    paused = true;
+
+    $("status").textContent = "Paused";
+    $("start").textContent = "▶";
+
+    display();
+  }
+
+  function stop() {
+    running = false;
+    paused = false;
+
+    clearInterval(intervalId);
+    intervalId = null;
+
+    remaining = duration;
+    completed = 0;
+
+    if (navigator.vibrate) navigator.vibrate(0);
+
+    $("picker").style.display = "flex";
+    $("countdown").style.display = "none";
+    $("status").textContent = "";
+    $("completed").textContent = "";
+    $("start").textContent = "▶";
+
+    display();
+  }
+
+  $("start").addEventListener("click", () => {
+    if (running && !paused) {
+      pause();
+    } else {
+      start();
+    }
+  });
+
+  $("stop").addEventListener("click", stop);
+
+  display();
+</script>
+
+<!-- Register offline service worker -->
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js")
+      .then(() => console.log("Offline mode ready"))
+      .catch(error => console.log("Offline setup error:", error));
+  });
+}
+</script>
+
+</body>
+</html>
